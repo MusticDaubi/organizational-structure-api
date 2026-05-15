@@ -79,7 +79,7 @@ API для управления организационной структур�
 ## Запуск через Docker
 
 ### 1. Клонируйте репозиторий
-    git clone <your-repo-url>
+    git clone https://github.com/MusticDaubi/organizational-structure-api.git
     cd organizational-structure-api
 ### 2. Создайте файл конфигурации
     cp .env.example .env
