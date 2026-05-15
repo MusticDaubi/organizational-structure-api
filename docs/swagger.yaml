@@ -1,0 +1,306 @@
+basePath: /
+definitions:
+  models.CreateDepartmentRequest:
+    properties:
+      name:
+        type: string
+      parent_id:
+        type: integer
+    type: object
+  models.CreateEmployeeRequest:
+    properties:
+      full_name:
+        type: string
+      hired_at:
+        type: string
+      position:
+        type: string
+    type: object
+  models.Department:
+    properties:
+      children:
+        items:
+          $ref: '#/definitions/models.Department'
+        type: array
+      created_at:
+        type: string
+      employees:
+        items:
+          $ref: '#/definitions/models.Employee'
+        type: array
+      id:
+        type: integer
+      name:
+        type: string
+      parent_id:
+        type: integer
+    type: object
+  models.DepartmentResponse:
+    properties:
+      created_at:
+        type: string
+      id:
+        type: integer
+      name:
+        type: string
+      parent_id:
+        type: integer
+    type: object
+  models.Employee:
+    properties:
+      created_at:
+        type: string
+      department_id:
+        type: integer
+      full_name:
+        type: string
+      hired_at:
+        type: string
+      id:
+        type: integer
+      position:
+        type: string
+    type: object
+  models.EmployeeResponse:
+    properties:
+      created_at:
+        type: string
+      full_name:
+        type: string
+      hired_at:
+        type: string
+      id:
+        type: integer
+      position:
+        type: string
+    type: object
+  models.UpdateDepartmentRequest:
+    properties:
+      name:
+        type: string
+      parent_id:
+        type: integer
+    type: object
+  service.DepartmentTreeResponse:
+    properties:
+      children:
+        items:
+          $ref: '#/definitions/service.DepartmentTreeResponse'
+        type: array
+      department:
+        $ref: '#/definitions/models.DepartmentResponse'
+      employees:
+        items:
+          $ref: '#/definitions/models.EmployeeResponse'
+        type: array
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: API для управления организационной структурой (подразделения и сотрудники)
+  title: Organizational Structure API
+  version: "1.0"
+paths:
+  /departments/:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Department data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateDepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Department'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create a new department
+      tags:
+      - departments
+  /departments/{id}:
+    delete:
+      consumes:
+      - application/json
+      description: Удаляет подразделение в режиме cascade (с детьми и сотрудниками)
+        или reassign (с переводом сотрудников в другой отдел)
+      parameters:
+      - description: Department ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: 'Delete mode: ''cascade'' or ''reassign'''
+        enum:
+        - cascade
+        - reassign
+        in: query
+        name: mode
+        required: true
+        type: string
+      - description: Target department ID for reassign mode (required if mode=reassign)
+        in: query
+        name: reassign_to_department_id
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: 'Bad Request: invalid mode, missing reassign_to_department_id,
+            or invalid ID'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: 'Not Found: department or reassign target not found'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: 'Conflict: cycle detected in department tree'
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Delete a department
+      tags:
+      - departments
+    get:
+      parameters:
+      - description: Department ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - default: 1
+        description: Depth of tree (1-5)
+        in: query
+        name: depth
+        type: integer
+      - default: true
+        description: Include employees
+        in: query
+        name: include_employees
+        type: boolean
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/service.DepartmentTreeResponse'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Get department with tree
+      tags:
+      - departments
+    patch:
+      consumes:
+      - application/json
+      description: Обновляет имя и/или родительское подразделение
+      parameters:
+      - description: Department ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Department data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.UpdateDepartmentRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Department'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "409":
+          description: Conflict
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Update department
+      tags:
+      - departments
+  /departments/{id}/employees/:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт нового сотрудника в указанном подразделении
+      parameters:
+      - description: Department ID
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Employee data
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/models.CreateEmployeeRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Employee'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Create employee in department
+      tags:
+      - employees
+schemes:
+- http
+swagger: "2.0"
